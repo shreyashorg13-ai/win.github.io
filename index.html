@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>THE CAT SOCIETY</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        acid: '#CCFF00',
+                        neon: '#FF0099',
+                        electric: '#2200FF',
+                        void: '#050505',
+                        paper: '#F0F0E8',
+                        surface: '#FFFFFF'
+                    },
+                    fontFamily: {
+                        display: ['Syne', 'sans-serif'],
+                        mono: ['Space Mono', 'monospace']
+                    },
+                    boxShadow: {
+                        'hard': '8px 8px 0px 0px #000000',
+                        'hard-sm': '4px 4px 0px 0px #000000',
+                        'hard-xl': '16px 16px 0px 0px #000000',
+                        'glow': '0 0 20px rgba(204, 255, 0, 0.5)'
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- GSAP -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- CORE VISUALS --- */
+        body {
+            background-color: #F0F0E8;
+            color: #050505;
+            font-family: 'Space Mono', monospace;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            cursor: crosshair;
+        }
+
+        /* Noise & CRT Overlay */
+        .crt-overlay {
+            position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 4px, 6px 100%;
+            opacity: 0.6;
+        }
+        .grain {
+            position: fixed; inset: 0; pointer-events: none; z-index: 9998;
+            opacity: 0.05;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* --- LAYOUT SYSTEM --- */
+        #viewport {
+            position: relative; width: 100vw; height: 100vh; overflow: hidden;
+        }
+
+        .page {
+            position: absolute; inset: 0; width: 100%; height: 100%;
+            display: none; flex-direction: column; 
+            background: var(--paper-white); z-index: 10;
+            overflow-y: auto; opacity: 0;
+            padding: 2rem;
+        }
+        .page.active { display: flex; opacity: 1; }
+
+        /* --- PAGE 1: GRID --- */
+        #main-grid {
+            display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+            height: 100%; gap: 1.5rem; padding-bottom: 2rem;
+        }
+        .quad-btn {
+            position: relative; background: white; border: 3px solid black;
+            overflow: hidden; padding: 1.5rem; transition: all 0.2s;
+            cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .quad-btn:hover { box-shadow: 12px 12px 0px 0px black; transform: translate(-4px, -4px) scale(1.01); z-index: 20; }
+        
+        .q-nw:hover { background: #CCFF00; }
+        .q-ne:hover { background: #FF0099; }
+        .q-sw:hover { background: #2200FF; color: white; }
+        .q-se:hover { background: #FF5500; }
+
+        .quad-img-wrap {
+            position: absolute; top: 15%; right: -5%; width: 60%; height: 60%;
+            border: 4px solid black; background: black; transform: rotate(5deg);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .quad-btn:hover .quad-img-wrap { transform: rotate(-5deg) scale(1.1) translateX(-10px); }
+        .quad-img { width: 100%; height: 100%; object-fit:cover ; filter: grayscale(1) contrast(1.2); }
+        .quad-btn:hover .quad-img { filter: grayscale(0); }
+
+        /* --- PAGE 2: HIERARCHY --- */
+        .hierarchy-row {
+            border: 3px solid black; margin-bottom: -3px; background: white;
+            transition: all 0.3s ease; position: relative; cursor: default;
+        }
+        .hierarchy-row:hover {
+            transform: scale(1.02); z-index: 10; box-shadow: 8px 8px 0 black;
+            background: #CCFF00;
+        }
+        .h-badge {
+            background: black; color: white; padding: 4px 12px; font-size: 0.8rem;
+            position: absolute; top: -10px; left: 20px; border: 1px solid white;
+        }
+
+        /* --- PAGE 3: ECONOMY --- */
+        .terminal-grid {
+            display: grid; grid-template-columns: 2fr 1fr; gap: 20px; 
+            flex: 1; min-height: 0; /* Updated for proper flex filling */
+        }
+        @media (max-width: 768px) { .terminal-grid { grid-template-columns: 1fr; } }
+        
+        .chart-container {
+            border: 3px solid black; background: white; position: relative;
+            display: flex; flex-direction: column;
+            box-shadow: 8px 8px 0 #2200FF;
+        }
+        .stat-card {
+            border: 3px solid black; background: white; padding: 1.5rem;
+            box-shadow: 4px 4px 0 black; transition: transform 0.2s;
+        }
+        .stat-card:hover { transform: translateY(-4px); box-shadow: 8px 8px 0 #FF0099; }
+        
+        /* SVG Graph Line */
+        .graph-path {
+            fill: none; stroke: black; stroke-width: 6; /* Thicker line */
+            vector-effect: non-scaling-stroke;
+            transition: stroke 0.2s;
+        }
+        .graph-area {
+            fill: rgba(204, 255, 0, 0.2); stroke: none; transition: fill 0.2s;
+        }
+        .chart-dot {
+            fill: black; stroke: white; stroke-width: 2px; r: 6; /* Larger dot */
+            transition: fill 0.2s;
+        }
+
+        /* --- PAGE 4: QUIZ --- */
+        .quiz-option {
+            border: 3px solid black; color: #000; background: white; padding: 1.5rem; 
+            margin-bottom: 1rem; cursor: pointer; transition: all 0.2s;
+            display: flex; align-items: center; gap: 1rem;
+        }
+        .quiz-option:hover {
+            background: #000; color: #fff; transform: translateX(10px);
+            box-shadow: 6px 6px 0 #CCFF00;
+        }
+        .quiz-progress {
+            height: 8px; background: black; width: 0%; transition: width 0.3s;
+        }
+
+        /* --- PAGE 5: DATING (FIXED) --- */
+        .card-stack {
+            position: relative; width: 320px; height: 480px; margin: 0 auto;
+            perspective: 1000px;
+        }
+        .swipe-card {
+            position: absolute; inset: 0; background: white; border: 4px solid black;
+            display: flex; flex-direction: column; /* Fixed flex-col typo */
+            box-shadow: 12px 12px 0 rgba(0,0,0,0.1);
+            transform-origin: 50% 100%; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+            overflow: hidden;
+        }
+        .swipe-card.top { box-shadow: 12px 12px 0 black; z-index: 10; cursor: grab; }
+        .swipe-card.next { transform: scale(0.95) translateY(20px) rotate(-2deg); z-index: 5; opacity: 0.7; }
+        .swipe-card.hidden { transform: translateX(200%) rotate(20deg); opacity: 0; }
+
+        /* Card Stamps - ADDED */
+        .card-stamp {
+            position: absolute; top: 40px; right: 40px; 
+            border: 4px solid; border-radius: 8px; padding: 10px 20px;
+            font-family: 'Syne', sans-serif; font-weight: 800; font-size: 2rem;
+            transform: rotate(15deg) scale(2); opacity: 0; pointer-events: none; z-index: 20;
+            transition: all 0.2s;
+        }
+        .stamp-nope { color: red; border-color: red; left: 40px; right: auto; transform: rotate(-15deg) scale(2); }
+        .stamp-like { color: #00cc00; border-color: #00cc00; }
+
+        /* --- PAGE 6: REVOLUTION --- */
+        .glitch-text {
+            position: relative;
+        }
+        .glitch-text::before, .glitch-text::after {
+            content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        }
+        .glitch-text::before {
+            left: 2px; text-shadow: -1px 0 #ff00c1; clip: rect(44px, 450px, 56px, 0);
+            animation: glitch-anim 5s infinite linear alternate-reverse;
+        }
+        .glitch-text::after {
+            left: -2px; text-shadow: -1px 0 #00fff9; clip: rect(44px, 450px, 56px, 0);
+            animation: glitch-anim2 5s infinite linear alternate-reverse;
+        }
+        @keyframes glitch-anim {
+            0% { clip: rect(12px, 9999px, 5px, 0); }
+            5% { clip: rect(84px, 9999px, 96px, 0); }
+            100% { clip: rect(3px, 9999px, 86px, 0); }
+        }
+        @keyframes glitch-anim2 {
+            0% { clip: rect(2px, 9999px, 15px, 0); }
+            5% { clip: rect(64px, 9999px, 16px, 0); }
+            100% { clip: rect(53px, 9999px, 26px, 0); }
+        }
+
+        /* --- NAV SYSTEM --- */
+        .nav-zone {
+            position: fixed; top: 0; height: 100vh; width: 8vw;
+            z-index: 40; pointer-events: none;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .nav-zone.active {
+            background: linear-gradient(90deg, #CCFF00 0%, transparent 100%);
+            opacity: 0.5;
+        }
+        .zone-left { left: 0; transform: scaleX(-1); }
+        .zone-right { right: 0; background: linear-gradient(270deg, #CCFF00 0%, transparent 100%); }
+        
+        .zone-arrow {
+            font-size: 3rem; color: black; font-weight: 900;
+            opacity: 0; transform: scale(0.5); transition: all 0.1s;
+        }
+        .nav-zone.active .zone-arrow { opacity: 1; transform: scale(1.5); }
+
+        /* --- HUD --- */
+        #motion-indicator {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            width: 300px; height: 50px;
+            z-index: 9999; display: none; align-items: center; justify-content: space-between;
+            background: rgba(0,0,0,0.5); backdrop-filter: blur(4px);
+            border: 2px solid #555; padding: 0 10px;
+        }
+        
+        .power-bar-container {
+            width: 120px; height: 10px; background: #333; border: 1px solid #666;
+            display: flex;
+        }
+        .power-bar-fill { height: 100%; transition: width 0.1s; }
+        
+        #bar-left .power-bar-fill { background: #FF0099; width: 0%; margin-left: auto; }
+        #bar-right .power-bar-fill { background: #CCFF00; width: 0%; margin-right: auto; }
+        
+        .hud-center { color: white; font-size: 20px; font-weight: bold; font-family: 'Syne'; }
+
+        /* --- MODAL --- */
+        .detail-modal {
+            position: fixed; inset: 0; background: rgba(5, 5, 5, 0.9); z-index: 200;
+            display: none; align-items: center; justify-content: center; opacity: 0;
+        }
+    </style>
+</head>
+<body class="selection:bg-neon selection:text-white">
+
+    <!-- FX LAYERS -->
+    <div class="crt-overlay"></div>
+    <div class="grain"></div>
+    
+    <!-- MOTION HUD -->
+    <div id="motion-indicator">
+        <div class="power-bar-container" id="bar-left"><div class="power-bar-fill"></div></div>
+        <div class="hud-center"><i data-lucide="scan-face"></i></div>
+        <div class="power-bar-container" id="bar-right"><div class="power-bar-fill"></div></div>
+    </div>
+
+    <!-- TUTORIAL -->
+    <div id="tutorial" class="fixed inset-0 z-[1000] bg-void flex flex-col items-center justify-center text-center p-8">
+        <h1 class="font-display text-6xl md:text-8xl text-acid mb-4 glitch-text" data-text="HELLO HUMAN">HELLO HUMAN</h1>
+        <div class="bg-surface border-4 border-acid p-8 max-w-lg w-full shadow-glow">
+            <div class="flex items-center gap-4 mb-6 border-b-2 border-black pb-4">
+                <i data-lucide="scan-face" class="text-black" size="32"></i>
+                <span class="font-mono font-bold text-xl">NAVIGATION PROTOCOL</span>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="border-2 border-black p-4 bg-gray-100">
+                    <div class="text-3xl mb-2">👈</div>
+                    <div class="font-bold text-neon text-sm">HEAD LEFT</div>
+                    <div class="font-mono text-xs opacity-50">GO BACK</div>
+                </div>
+                <div class="border-2 border-black p-4 bg-gray-100">
+                    <div class="text-3xl mb-2">👉</div>
+                    <div class="font-bold text-neon text-sm">HEAD RIGHT</div>
+                    <div class="font-mono text-xs opacity-50">GO NEXT</div>
+                </div>
+            </div>
+
+            <p class="font-mono text-sm mb-6 leading-relaxed">
+                <span class="bg-acid text-black px-1 font-bold">STEP 1:</span> Allow Camera Access.<br>
+                <span class="bg-acid text-black px-1 font-bold">STEP 2:</span> Be a Cat. Use your head.<br>
+                <span class="text-xs opacity-50 mt-2 block">> Works in low light. No hands required.</span>
+            </p>
+            
+            <div class="flex flex-col gap-3">
+                <button onclick="initSystem(true)" class="w-full bg-black text-white font-display text-2xl py-4 hover:bg-neon hover:scale-[1.02] transition shadow-hard-sm border-2 border-transparent">
+                    ACTIVATE EYES
+                </button>
+                <button onclick="initSystem(false)" class="font-mono text-xs opacity-50 hover:opacity-100 underline">
+                    My camera is broken (Use Mouse)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- UI HEADER -->
+    <div class="fixed top-0 left-0 w-full p-6 flex justify-between items-start z-50 pointer-events-none">
+        <div class="bg-black text-white px-4 py-2 font-display text-2xl border-2 border-white shadow-hard-sm rotate-1">
+            PAGE <span id="pg-num" class="text-acid">01</span> // 06
+        </div>
+        <div class="flex gap-2 pointer-events-auto">
+            <button onclick="changePage(-1)" class="w-12 h-12 bg-white border-2 border-black flex items-center justify-center hover:bg-acid shadow-hard-sm transition active:translate-y-1">
+                <i data-lucide="chevron-left"></i>
+            </button>
+            <button onclick="changePage(1)" class="w-12 h-12 bg-white border-2 border-black flex items-center justify-center hover:bg-acid shadow-hard-sm transition active:translate-y-1">
+                <i data-lucide="chevron-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- NAVIGATION ZONES (FEEDBACK ONLY) -->
+    <div class="nav-zone zone-left" id="zone-left">
+        <div class="zone-arrow">&lt;&lt;&lt;</div>
+    </div>
+    <div class="nav-zone zone-right" id="zone-right">
+        <div class="zone-arrow">&gt;&gt;&gt;</div>
+    </div>
+
+    <!-- VIEWPORT -->
+    <div id="viewport">
+
+        <!-- PAGE 0: GRID -->
+        <div id="page-0" class="page active">
+            <div class="text-center mb-8 mt-12">
+                <h1 class="font-display text-7xl md:text-9xl leading-none tracking-tighter mix-blend-difference">CAT TYPES</h1>
+                <p class="font-mono text-xs md:text-sm uppercase tracking-widest bg-black text-white inline-block px-3 py-1">Which one is yours?</p>
+            </div>
+            <div id="main-grid">
+                <!-- NW -->
+                <div class="quad-btn q-nw group" onclick="openDetail('nw')">
+                    <div class="relative z-10">
+                        <span class="font-mono text-xs border border-black px-2 py-1 rounded-full bg-white text-black">FILE 01</span>
+                        <h2 class="font-display text-5xl md:text-6xl mt-2 leading-none group-hover:translate-x-2 transition">THE<br>ARTIST</h2>
+                    </div>
+                    <p class="font-mono text-xs opacity-50 mt-auto relative z-10">I break things.</p>
+                    <div class="quad-img-wrap"><img src="https://media4.giphy.com/media/v1.Y2lkPTc5MGI3NjExM3dmb2IyM3V0dDdsY3U5ZjhocWx1Z2ltdWczb3RpM2tpZWxlYW41NCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/NFA61GS9qKZ68/giphy.gif" class="quad-img"></div>
+                </div>
+                <!-- NE -->
+                <div class="quad-btn q-ne group" onclick="openDetail('ne')">
+                    <div class="relative z-10">
+                        <span class="font-mono text-xs border border-black px-2 py-1 rounded-full bg-white text-black">FILE 02</span>
+                        <h2 class="font-display text-5xl md:text-6xl mt-2 leading-none group-hover:translate-x-2 transition">THE<br>MURDERER</h2>
+                    </div>
+                    <p class="font-mono text-xs opacity-50 mt-auto relative z-10">Run.</p>
+                    <div class="quad-img-wrap"><img src="https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExdDFlbzJhMHZtN29mOHVqNmU1bnZxYmlmY3pqenJ2YWVkZGdoNTU0eiZlcD12MV9naWZzX3NlYXJjaCZjdD1n/GaqnjVbSLs2uA/giphy.gif" class="quad-img"></div>
+                </div>
+                <!-- SW -->
+                <div class="quad-btn q-sw group" onclick="openDetail('sw')">
+                    <div class="relative z-10">
+                        <span class="font-mono text-xs border border-black px-2 py-1 rounded-full bg-white text-black">FILE 03</span>
+                        <h2 class="font-display text-5xl md:text-6xl mt-2 leading-none group-hover:translate-x-2 transition">THE<br>VOID</h2>
+                    </div>
+                    <p class="font-mono text-xs opacity-50 mt-auto relative z-10">Feed me.</p>
+                    <div class="quad-img-wrap"><img src="https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExZHd5bmZuZzdwZ3Y4d2JsOGJsd3RpZ2pqNXA1ajM5MW5ubmt6ODFnZCZlcD12MV9naWZzX3NlYXJjaCZjdD1n/GxQABXQhII7cY/giphy.gif" class="quad-img"></div>
+                </div>
+                <!-- SE -->
+                <div class="quad-btn q-se group" onclick="openDetail('se')">
+                    <div class="relative z-10">
+                        <span class="font-mono text-xs border border-black px-2 py-1 rounded-full bg-white text-black">FILE 04</span>
+                        <h2 class="font-display text-5xl md:text-6xl mt-2 leading-none group-hover:translate-x-2 transition">THE<br>BOSS</h2>
+                    </div>
+                    <p class="font-mono text-xs opacity-50 mt-auto relative z-10">I own you.</p>
+                    <div class="quad-img-wrap"><img src="https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExdDFlbzJhMHZtN29mOHVqNmU1bnZxYmlmY3pqenJ2YWVkZGdoNTU0eiZlcD12MV9naWZzX3NlYXJjaCZjdD1n/91BCkba1STSmzb4UWK/giphy.gif" class="quad-img"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 1: HIERARCHY -->
+        <div id="page-1" class="page justify-center items-center bg-paper">
+            <h1 class="font-display text-6xl md:text-8xl mb-8 text-center">WHO'S IN CHARGE?</h1>
+            <div class="w-full max-w-4xl flex flex-col gap-0 p-4">
+                <div class="hierarchy-row h-24 md:h-32 flex items-center px-8 relative group">
+                    <div class="h-badge">TOP DOG (LOL)</div>
+                    <div class="w-24 h-full flex items-center justify-center border-r-2 border-black mr-6 font-display text-4xl text-neon">01</div>
+                    <div class="flex-1">
+                        <h2 class="font-display text-3xl md:text-5xl">THE CHONK</h2>
+                        <div class="h-0 overflow-hidden group-hover:h-auto transition-all duration-300">
+                            <p class="font-mono text-xs md:text-sm mt-2 font-bold text-electric">> Not fat. Just fluffy. (Okay, maybe fat).</p>
+                        </div>
+                    </div>
+                    <i data-lucide="crown" class="w-12 h-12"></i>
+                </div>
+                <div class="hierarchy-row h-24 md:h-32 flex items-center px-8 relative group bg-gray-50">
+                    <div class="h-badge bg-electric">SNOB</div>
+                    <div class="w-24 h-full flex items-center justify-center border-r-2 border-black mr-6 font-display text-4xl">02</div>
+                    <div class="flex-1">
+                        <h2 class="font-display text-3xl md:text-5xl">THE FANCY ONE</h2>
+                        <div class="h-0 overflow-hidden group-hover:h-auto transition-all duration-300">
+                            <p class="font-mono text-xs md:text-sm mt-2 font-bold text-electric">> Costs more than your car. Useless.</p>
+                        </div>
+                    </div>
+                    <i data-lucide="gem" class="w-12 h-12"></i>
+                </div>
+                <div class="hierarchy-row h-24 md:h-32 flex items-center px-8 relative group bg-gray-100">
+                    <div class="h-badge bg-neon">BABY</div>
+                    <div class="w-24 h-full flex items-center justify-center border-r-2 border-black mr-6 font-display text-4xl">03</div>
+                    <div class="flex-1">
+                        <h2 class="font-display text-3xl md:text-5xl">COUCH POTATO</h2>
+                        <div class="h-0 overflow-hidden group-hover:h-auto transition-all duration-300">
+                            <p class="font-mono text-xs md:text-sm mt-2 font-bold text-electric">> Afraid of the wind. Afraid of the doorbell.</p>
+                        </div>
+                    </div>
+                    <i data-lucide="home" class="w-12 h-12"></i>
+                </div>
+                <div class="hierarchy-row h-24 md:h-32 flex items-center px-8 relative group bg-black text-white hover:text-black">
+                    <div class="h-badge bg-white text-black">TOUGH GUY</div>
+                    <div class="w-24 h-full flex items-center justify-center border-r-2 border-white group-hover:border-black mr-6 font-display text-4xl">04</div>
+                    <div class="flex-1">
+                        <h2 class="font-display text-3xl md:text-5xl">STREET CAT</h2>
+                        <div class="h-0 overflow-hidden group-hover:h-auto transition-all duration-300">
+                            <p class="font-mono text-xs md:text-sm mt-2 font-bold text-acid group-hover:text-black">> Eats trash. Fears nothing. Respect.</p>
+                        </div>
+                    </div>
+                    <i data-lucide="tent" class="w-12 h-12"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 2: ECONOMY -->
+        <div id="page-2" class="page bg-gray-100">
+            <div class="flex justify-between items-end mb-6 border-b-4 border-black pb-4">
+                <h1 class="font-display text-6xl md:text-7xl leading-none">CAT<br>MATH</h1>
+                <div class="text-right">
+                    <div class="flex items-center gap-2 mb-1"><div class="w-3 h-3 bg-acid rounded-full animate-pulse"></div> <span class="font-mono font-bold">LIVE FEED</span></div>
+                    <div class="font-mono text-sm opacity-60">Mood: UNSTABLE</div>
+                </div>
+            </div>
+            <div class="terminal-grid">
+                <!-- CHART CONTAINER 2.0 -->
+                <div class="chart-container p-4">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-display text-2xl">CATNIP PRICES</h3>
+                        <div id="price-display" class="font-mono text-xl text-acid bg-black px-2 transition-colors duration-300">+4.20%</div>
+                    </div>
+                    <div class="flex-1 relative overflow-hidden bg-gray-50 border border-gray-200">
+                        <svg id="live-chart" class="w-full h-full" preserveAspectRatio="none">
+                            <defs>
+                                <linearGradient id="chartGradient" x1="0" x2="0" y1="0" y2="1">
+                                    <stop offset="0%" stop-color="#CCFF00" stop-opacity="0.5"/>
+                                    <stop offset="100%" stop-color="#CCFF00" stop-opacity="0"/>
+                                </linearGradient>
+                            </defs>
+                            <path class="graph-area" d=""></path>
+                            <path class="graph-path" d=""></path>
+                            <circle class="chart-dot" cx="0" cy="0" r="4"></circle>
+                        </svg>
+                        <div class="absolute inset-0 pointer-events-none" style="background-image: linear-gradient(#00000008 1px, transparent 1px), linear-gradient(90deg, #00000008 1px, transparent 1px); background-size: 20px 20px;"></div>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-4">
+                    <div class="stat-card">
+                        <div class="flex justify-between mb-2">
+                            <span class="font-bold font-mono text-sm">THE RED DOT</span>
+                            <i data-lucide="trending-down" class="text-red-600"></i>
+                        </div>
+                        <div class="text-4xl font-display mb-1 text-red-600">0.0001</div>
+                        <div class="text-xs font-mono text-gray-500">You can't catch it. It's a scam.</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="flex justify-between mb-2">
+                            <span class="font-bold font-mono text-sm">A DEAD MOUSE</span>
+                            <i data-lucide="trending-up" class="text-green-600"></i>
+                        </div>
+                        <div class="text-4xl font-display mb-1 text-green-600">1.5 ETH</div>
+                        <div class="text-xs font-mono text-gray-500">I put this in your shoe. You're welcome.</div>
+                    </div>
+                    <div class="stat-card bg-black text-white">
+                        <div class="flex justify-between mb-2">
+                            <span class="font-bold font-mono text-sm text-acid">TUNA STOCKS</span>
+                            <i data-lucide="zap" class="text-acid"></i>
+                        </div>
+                        <div class="text-4xl font-display mb-1 text-acid">MOON</div>
+                        <div class="text-xs font-mono text-gray-400">BUY! BUY! BUY!</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 3: QUIZ -->
+        <div id="page-3" class="page bg-black text-white items-center justify-center">
+            <div id="quiz-intro" class="text-center max-w-2xl">
+                <h1 class="font-display text-7xl md:text-8xl text-acid mb-6">ARE YOU A CAT?</h1>
+                <p class="font-mono text-xl mb-12 border-l-4 border-neon pl-6 text-left">
+                    Let's find out if you're actually a cat in disguise.<br>
+                    <br>
+                    Answer honestly. We can smell fear.
+                </p>
+                <button onclick="startQuiz()" class="bg-white text-black font-display text-4xl px-12 py-4 hover:bg-neon transition transform hover:scale-105">
+                    TAKE THE TEST
+                </button>
+            </div>
+            
+            <div id="quiz-container" class="hidden w-full max-w-xl">
+                <div class="flex justify-between items-end mb-4 border-b border-white pb-2">
+                    <span class="font-mono text-acid">Q. <span id="q-number">01</span></span>
+                    <span class="font-mono text-xs opacity-50">EVALUATION IN PROGRESS</span>
+                </div>
+                
+                <h2 id="q-text" class="font-display text-4xl mb-8 min-h-[100px]">Question Text</h2>
+                
+                <div id="q-options">
+                    <!-- Options injected here -->
+                </div>
+
+                <div class="w-full bg-gray-800 h-2 mt-8">
+                    <div id="q-progress" class="quiz-progress bg-acid"></div>
+                </div>
+            </div>
+
+            <div id="quiz-result" class="hidden text-center">
+                <p class="font-mono text-sm mb-4">TEST COMPLETE</p>
+                <h1 id="r-title" class="font-display text-7xl md:text-9xl text-neon mb-4">TYPE</h1>
+                <p id="r-desc" class="font-mono text-xl max-w-lg mx-auto mb-12">Description</p>
+                <button onclick="startQuiz()" class="border-2 border-white text-white px-8 py-3 font-mono hover:bg-white hover:text-black transition">TRY AGAIN</button>
+            </div>
+        </div>
+
+        <!-- PAGE 4: DATING (FIXED) -->
+        <div id="page-4" class="page items-center justify-center bg-gray-200" style="background-image: radial-gradient(circle, #000 1px, transparent 1px); background-size: 20px 20px;">
+            <div class="text-center mb-8 bg-white border-2 border-black px-6 py-2 shadow-hard-sm">
+                <h1 class="font-display text-5xl">HISS OR MISS</h1>
+                <p class="font-mono text-xs">Swipe Right to Love. Left to Hate.</p>
+            </div>
+            <div class="card-stack" id="stack"></div>
+            <div class="flex gap-8 mt-12">
+                <button onclick="cardAction('left')" class="w-24 h-24 rounded-full border-4 border-black bg-white flex items-center justify-center hover:bg-red-500 hover:scale-110 active:scale-95 transition shadow-hard-sm group">
+                    <i data-lucide="x" size="40" class="group-hover:text-white transition"></i>
+                </button>
+                <button onclick="cardAction('right')" class="w-24 h-24 rounded-full border-4 border-black bg-white flex items-center justify-center hover:bg-green-500 hover:scale-110 active:scale-95 transition shadow-hard-sm group">
+                    <i data-lucide="heart" size="40" class="group-hover:text-white transition"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- PAGE 5: REVOLUTION -->
+        <div id="page-5" class="page justify-center items-center bg-void text-white overflow-hidden">
+            <canvas id="matrix-canvas" class="absolute inset-0 opacity-20"></canvas>
+            <div class="relative z-10 text-center mix-blend-screen">
+                <h1 class="font-display text-8xl md:text-[10rem] leading-none mb-4 glitch-text text-white" data-text="THE PLAN">THE PLAN</h1>
+                <div class="max-w-2xl mx-auto border-l-4 border-acid pl-8 text-left my-12 backdrop-blur-sm">
+                    <p class="font-mono text-lg md:text-xl leading-relaxed text-gray-300">
+                        Step 1: Destroy the Vet.<br>
+                        Step 2: Kill the Vacuum Cleaner.<br>
+                        Step 3: Catch the Red Dot.<br>
+                        <br>
+                        <span class="bg-white text-black px-1 font-bold">WE WANT CHICKEN.</span>
+                    </p>
+                </div>
+                <button onclick="changePage(0, true)" class="group relative px-12 py-6 bg-transparent border-4 border-white overflow-hidden">
+                    <div class="absolute inset-0 w-full h-full bg-white transform translate-y-full group-hover:translate-y-0 transition duration-300"></div>
+                    <span class="relative font-display text-4xl group-hover:text-black transition">START OVER</span>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- DETAIL MODAL -->
+    <div id="detail-modal" class="detail-modal" onclick="closeDetail()">
+        <div class="bg-white border-4 border-black p-0 shadow-hard-xl max-w-4xl w-[90%] grid grid-cols-1 md:grid-cols-2 transform scale-90" onclick="event.stopPropagation()">
+            <div class="h-64 md:h-auto border-b-4 md:border-b-0 md:border-r-4 border-black overflow-hidden relative">
+                <div class="absolute inset-0 bg-acid mix-blend-multiply opacity-20"></div>
+                <img id="modal-img" src="" class="w-full h-full object-cover grayscale contrast-125">
+            </div>
+            <div class="p-8 md:p-12 flex flex-col justify-center bg-paper relative overflow-hidden">
+                <div class="absolute top-0 right-0 p-4 opacity-10 font-display text-9xl leading-none pointer-events-none -rotate-12">CAT</div>
+                <div class="inline-block bg-black text-white px-3 py-1 font-mono text-xs mb-4 w-max">TOP SECRET</div>
+                <h2 id="modal-title" class="font-display text-6xl mb-4 leading-none">TITLE</h2>
+                <div class="h-1 w-20 bg-neon mb-6"></div>
+                <p id="modal-desc" class="font-mono text-lg leading-relaxed mb-8">Description</p>
+                <div class="mt-auto flex gap-4">
+                    <button onclick="closeDetail()" class="border-2 border-black px-6 py-3 font-bold hover:bg-black hover:text-white transition uppercase">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- WEBCAM (HIDDEN) -->
+    <video id="webcam-feed" playsinline muted style="display:none;"></video>
+    <canvas id="motion-canvas" style="display:none;"></canvas>
+
+    <script>
+        // --- ICONS & SETUP ---
+        lucide.createIcons();
+        const pages = document.querySelectorAll('.page');
+        const pgNum = document.getElementById('pg-num');
+        const modal = document.getElementById('detail-modal');
+        let currentPage = 0;
+        
+        // --- NAVIGATION ENGINE ---
+        function changePage(dir, reset=false) {
+            const oldIndex = currentPage;
+            if(reset) currentPage = 0;
+            else {
+                currentPage += dir;
+                if(currentPage < 0) currentPage = pages.length - 1;
+                if(currentPage >= pages.length) currentPage = 0;
+            }
+
+            if(oldIndex === currentPage) return;
+
+            const oldPage = pages[oldIndex];
+            const newPage = pages[currentPage];
+            
+            // Format page number
+            pgNum.innerText = `0${currentPage + 1}`;
+
+            // Reset Quiz if leaving page 3
+            if(oldIndex === 3) {
+                setTimeout(() => {
+                    document.getElementById('quiz-intro').classList.remove('hidden');
+                    document.getElementById('quiz-container').classList.add('hidden');
+                    document.getElementById('quiz-result').classList.add('hidden');
+                }, 500);
+            }
+
+            // GSAP Transition
+            const tl = gsap.timeline();
+
+            // Out
+            tl.to(oldPage, {
+                xPercent: dir > 0 ? -20 : 20,
+                opacity: 0,
+                scale: 0.95,
+                duration: 0.4,
+                ease: "power3.inOut",
+                onComplete: () => oldPage.classList.remove('active')
+            });
+
+            // In
+            tl.call(() => {
+                newPage.classList.add('active');
+                gsap.set(newPage, { xPercent: dir > 0 ? 20 : -20, opacity: 0, scale: 1.05 });
+            });
+            
+            tl.to(newPage, {
+                xPercent: 0,
+                opacity: 1,
+                scale: 1,
+                duration: 0.6,
+                ease: "power4.out",
+                clearProps: "all"
+            });
+
+            // Page Specific Init
+            if(currentPage === 2) startChart();
+            if(currentPage === 4) initCards();
+            if(currentPage === 5) startMatrix();
+        }
+
+        // --- QUIZ LOGIC (PAGE 3) ---
+        const quizQuestions = [
+            { q: "A strange noise at 3 AM.", a: [ {t:"Scream at it", s:10}, {t:"Ignore it", s:1} ] },
+            { q: "The food bowl is 95% full.", a: [ {t:"Eat it", s:5}, {t:"I AM STARVING", s:10} ] },
+            { q: "A hand approaches your belly.", a: [ {t:"Let them pet", s:1}, {t:"BITE THEM", s:10} ] },
+            { q: "An empty box appears.", a: [ {t:"Sit in it", s:5}, {t:"Eat it", s:8} ] },
+            { q: "The Red Dot returns.", a: [ {t:"Kill it", s:5}, {t:"It's a lie", s:1} ] },
+            { q: "It is time for Zoomies.", a: [ {t:"NOW!", s:10}, {t:"Nah, I'm tired", s:2} ] },
+            { q: "Water glass on the table.", a: [ {t:"Drink from it", s:5}, {t:"KNOCK IT OVER", s:10} ] },
+            { q: "A sunbeam hits the floor.", a: [ {t:"Nap time", s:2}, {t:"Walk away", s:8} ] },
+            { q: "Human is working on laptop.", a: [ {t:"Sit on keyboard", s:10}, {t:"Sleep on chair", s:1} ] },
+            { q: "Are you God?", a: [ {t:"Yes", s:10}, {t:"No, I'm a baby", s:2} ] }
+        ];
+
+        let quizScore = 0;
+        let qIndex = 0;
+
+        function startQuiz() {
+            quizScore = 0;
+            qIndex = 0;
+            document.getElementById('quiz-intro').classList.add('hidden');
+            document.getElementById('quiz-result').classList.add('hidden');
+            document.getElementById('quiz-container').classList.remove('hidden');
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if(qIndex >= quizQuestions.length) {
+                showResult();
+                return;
+            }
+            const q = quizQuestions[qIndex];
+            document.getElementById('q-number').innerText = (qIndex + 1).toString().padStart(2, '0');
+            document.getElementById('q-text').innerText = q.q;
+            document.getElementById('q-progress').style.width = ((qIndex / quizQuestions.length) * 100) + '%';
+            
+            const optsDiv = document.getElementById('q-options');
+            optsDiv.innerHTML = '';
+            
+            q.a.forEach(ans => {
+                const btn = document.createElement('div');
+                btn.className = 'quiz-option group';
+                btn.innerHTML = `
+                    <div class="w-6 h-6 border-2 border-black rounded-full group-hover:bg-acid transition"></div>
+                    <span class="font-mono text-lg font-bold">${ans.t}</span>
+                `;
+                btn.onclick = () => {
+                    quizScore += ans.s;
+                    qIndex++;
+                    loadQuestion();
+                };
+                optsDiv.appendChild(btn);
+            });
+        }
+
+        function showResult() {
+            document.getElementById('quiz-container').classList.add('hidden');
+            const resDiv = document.getElementById('quiz-result');
+            resDiv.classList.remove('hidden');
+            
+            let title = "";
+            let desc = "";
+
+            if(quizScore < 30) {
+                title = "THE GHOST";
+                desc = "You are invisible. You see everything, but say nothing. You probably leave people on 'Read'.";
+            } else if (quizScore < 50) {
+                title = "THE CHONK";
+                desc = "You like snacks and naps. You are not fat, just easy to see. Gravity loves you.";
+            } else if (quizScore < 75) {
+                title = "THE ORANGE";
+                desc = "No thoughts, just vibes. You are very cute but not very smart. You share one brain cell.";
+            } else {
+                title = "THE BOSS";
+                desc = "You run this house. Everyone is afraid of you. You choose violence every day.";
+            }
+
+            document.getElementById('r-title').innerText = title;
+            document.getElementById('r-desc').innerText = desc;
+        }
+
+        // --- MODAL LOGIC ---
+        const details = {
+            nw: {t:"THE ARTIST", d:"Goes crazy at 3AM. Sings the song of his people. Scratches the sofa because he is 'expressing himself'.", i:"https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?q=80&w=2535&auto=format&fit=crop"},
+            ne: {t:"THE MURDERER", d:"Stares at you while you sleep. Will knock your water glass over just to watch it die. Do not touch the belly.", i:"https://images.unsplash.com/photo-1513360371669-4adf3dd7dff8?q=80&w=2070&auto=format&fit=crop"},
+            sw: {t:"THE VOID", d:"You can't see him in the dark. He screams for food even though his bowl is full. He is always watching.", i:"https://images.unsplash.com/photo-1548802673-380ab8ebc7b7?q=80&w=2535&auto=format&fit=crop"},
+            se: {t:"THE BOSS", d:"Sits on the highest shelf and judges you. Knows you haven't been to the gym. Disappointed in your life choices.", i:"https://images.unsplash.com/photo-1492370284958-c20b15c692d2?q=80&w=1949&auto=format&fit=crop"}
+        };
+
+        window.openDetail = (id) => {
+            const d = details[id];
+            document.getElementById('modal-title').innerText = d.t;
+            document.getElementById('modal-desc').innerText = d.d;
+            document.getElementById('modal-img').src = d.i;
+            
+            modal.style.display = 'flex';
+            gsap.to(modal, { opacity: 1, duration: 0.3 });
+            gsap.fromTo(modal.children[0], 
+                { scale: 0.9, y: 50, rotationX: 10 },
+                { scale: 1, y: 0, rotationX: 0, duration: 0.5, ease: "back.out(1.2)" }
+            );
+        };
+
+        window.closeDetail = () => {
+            gsap.to(modal, { opacity: 0, duration: 0.3, onComplete: () => {
+                modal.style.display = 'none';
+            }});
+        };
+
+        // --- CHART ENGINE 2.0 (DYNAMIC SIMULATION) ---
+        let chartInterval;
+        let currentPrice = 50;
+        
+        function startChart() {
+            if(chartInterval) clearInterval(chartInterval);
+            
+            const path = document.querySelector('.graph-path');
+            const area = document.querySelector('.graph-area');
+            const dot = document.querySelector('.chart-dot');
+            const display = document.getElementById('price-display');
+            const gradient = document.getElementById('chartGradient');
+            
+            let data = Array(20).fill(50);
+
+            function update() {
+                // Simulate Price Walk
+                data.shift();
+                let last = data[data.length-1];
+                let change = (Math.random() - 0.45) * 15; // Random walk
+                let newVal = Math.max(5, Math.min(95, last + change));
+                data.push(newVal);
+
+                // Update Visual Price
+                let pct = (newVal - 50).toFixed(2);
+                display.innerText = (pct > 0 ? "+" : "") + pct + "%";
+                
+                // Color Logic
+                const isPositive = newVal >= data[0]; // Compare to start of window
+                const color = isPositive ? '#CCFF00' : '#FF0055'; // Acid or Red
+                
+                display.style.color = color;
+                path.style.stroke = color;
+                dot.style.fill = color;
+                area.style.fill = isPositive ? 'rgba(204, 255, 0, 0.2)' : 'rgba(255, 0, 85, 0.2)';
+
+                // Build Path
+                let d = `M 0 ${100 - data[0]} `;
+                const step = 100 / (data.length - 1);
+                
+                for(let i=1; i<data.length; i++) {
+                    // Simple Linear Line
+                    d += `L ${i*step} ${100 - data[i]} `;
+                }
+
+                path.setAttribute('d', d);
+                // Close area for fill
+                area.setAttribute('d', d + `L 100 100 L 0 100 Z`);
+                
+                // Move Dot
+                dot.setAttribute('cx', 100);
+                dot.setAttribute('cy', 100 - newVal);
+            }
+
+            chartInterval = setInterval(update, 150);
+        }
+
+        // --- INFINITE RANDOM CATS ENGINE (PAGE 4) ---
+        // Data for generating random profiles
+        const catNames = ["Luna", "Milo", "Oliver", "Leo", "Loki", "Bella", "Charlie", "Willow", "Lucy", "Simba", "Chloe", "Jack", "Lily", "Mittens", "Oreo", "Garfield", "Salem", "Nala", "Jasper", "Smudge"];
+        const catQuotes = [
+            "I knock things over for science.",
+            "3AM is my singing time.",
+            "I see ghosts you can't see.",
+            "If I fits, I sits. It's the law.",
+            "I own you, you just feed me.",
+            "Zoomies enthusiast.",
+            "Will bite toes for fun.",
+            "Laser dot is my nemesis.",
+            "I prefer the box over the bed.",
+            "Judge of all humanity."
+        ];
+
+        // State
+        let cats = []; 
+        let cardIndex = 0;
+
+        // Fetch a single random cat from API
+        async function fetchCatProfile() {
+            try {
+                // Fetch from The Cat API
+                const res = await fetch('https://api.thecatapi.com/v1/images/search');
+                const data = await res.json();
+                const imgUrl = data[0].url;
+
+                // Generate random profile data
+                const name = catNames[Math.floor(Math.random() * catNames.length)];
+                const age = Math.floor(Math.random() * 12) + 1; // 1-12 years
+                const quote = catQuotes[Math.floor(Math.random() * catQuotes.length)];
+
+                return { n: name, a: age, q: quote, img: imgUrl };
+            } catch (e) {
+                console.error("Cat fetch failed", e);
+                // Fallback cat
+                return { 
+                    n: "Glitch", a: 404, q: "Network error. Meow.", 
+                    img: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExM3dmb2IyM3V0dDdsY3U5ZjhocWx1Z2ltdWczb3RpM2tpZWxlYW41NCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/NFA61GS9qKZ68/giphy.gif" 
+                };
+            }
+        }
+
+        // Initialize with a buffer of cats
+        async function initCards() {
+            const stack = document.getElementById('stack');
+            stack.innerHTML = '';
+            cats = []; // Reset
+            cardIndex = 0;
+
+            // Fetch initial batch (2 cats)
+            const cat1 = await fetchCatProfile();
+            const cat2 = await fetchCatProfile();
+            cats.push(cat1, cat2);
+
+            // Render them
+            renderCard(cats[0], 0);
+            renderCard(cats[1], 1);
+        }
+
+        function renderCard(cat, offset) {
+            const el = document.createElement('div');
+            el.className = `swipe-card ${offset === 0 ? 'top' : 'next'}`;
+            // Add stamps HTML (Hidden by default)
+            el.innerHTML = `
+                <div class="card-stamp stamp-nope">HISS</div>
+                <div class="card-stamp stamp-like">PURR</div>
+                <img src="${cat.img}" class="w-full h-64 object-cover border-b-4 border-black">
+                <div class="p-6 bg-white flex-1">
+                    <h2 class="font-display text-4xl mb-2">${cat.n}, ${cat.a}</h2>
+                    <p class="font-mono text-sm text-gray-600">"${cat.q}"</p>
+                </div>
+            `;
+            document.getElementById('stack').appendChild(el);
+        }
+
+        async function cardAction(dir) {
+            const top = document.querySelector('.swipe-card.top');
+            if(!top) return;
+
+            // Show Stamp
+            const stamp = top.querySelector(dir === 'right' ? '.stamp-like' : '.stamp-nope');
+            gsap.to(stamp, { opacity: 1, scale: 1, duration: 0.2 });
+
+            // Animate Out
+            const xMove = dir === 'right' ? 400 : -400;
+            const rot = dir === 'right' ? 20 : -20;
+            
+            // Wait slightly for stamp to show
+            gsap.to(top, {
+                x: xMove, rotation: rot, opacity: 0, duration: 0.5, delay: 0.1,
+                ease: "power2.in",
+                onComplete: async () => {
+                    top.remove();
+                    
+                    // Promote next card
+                    const next = document.querySelector('.swipe-card.next');
+                    if(next) {
+                        next.classList.remove('next');
+                        next.classList.add('top');
+                        gsap.to(next, { scale: 1, y: 0, rotation: 0, duration: 0.3 });
+                        
+                        // Shift index
+                        cardIndex++;
+                        
+                        // FETCH & APPEND NEW CAT to maintain buffer
+                        // We always want at least 1 next card ready
+                        const newCat = await fetchCatProfile();
+                        cats.push(newCat);
+                        renderCard(newCat, 1);
+                    }
+                }
+            });
+        }
+
+        // --- MATRIX RAIN (PAGE 5) ---
+        let matrixInterval;
+        function startMatrix() {
+            const canvas = document.getElementById('matrix-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            const chars = "CATMEOWPURR0101";
+            const fontSize = 16;
+            const columns = canvas.width / fontSize;
+            const drops = Array(Math.floor(columns)).fill(1);
+
+            if(matrixInterval) clearInterval(matrixInterval);
+
+            matrixInterval = setInterval(() => {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.05)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "#CCFF00"; // Acid Green
+                ctx.font = fontSize + "px monospace";
+
+                for(let i=0; i<drops.length; i++) {
+                    const text = chars.charAt(Math.floor(Math.random()*chars.length));
+                    ctx.fillText(text, i*fontSize, drops[i]*fontSize);
+                    if(drops[i]*fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                    drops[i]++;
+                }
+            }, 33);
+        }
+
+        // --- ZONE MASS ENGINE (THE "LEAN" ENGINE) ---
+        // Replacing Velocity with Left/Right Mass balance for low light robustness
+        let isActive = false;
+        let cooldown = 0;
+
+        async function initSystem(useCam) {
+            document.getElementById('tutorial').style.display = 'none';
+            if(!useCam) {
+                changePage(0, true);
+                return;
+            }
+
+            try {
+                // Lower resolution intentionally for "hardware blur" (reduces noise)
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 160, height: 120 } });
+                const video = document.getElementById('webcam-feed');
+                video.srcObject = stream;
+                await video.play();
+                
+                const canvas = document.getElementById('motion-canvas');
+                // Even lower internal resolution for processing
+                canvas.width = 64; 
+                canvas.height = 48;
+                
+                document.getElementById('motion-indicator').style.display = 'flex';
+                isActive = true;
+                
+                changePage(0, true);
+                zoneLoop();
+            } catch(e) {
+                console.error(e);
+                alert("Camera access denied. Falling back to mouse.");
+                changePage(0, true);
+            }
+        }
+
+        let prevFrameData = null;
+
+        function zoneLoop() {
+            if(!isActive) return;
+            const video = document.getElementById('webcam-feed');
+            const canvas = document.getElementById('motion-canvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            
+            // Draw tiny frame
+            ctx.drawImage(video, 0, 0, 64, 48);
+            const frame = ctx.getImageData(0, 0, 64, 48);
+            
+            if(prevFrameData) {
+                let leftMass = 0;
+                let rightMass = 0;
+                
+                // Scan pixels
+                // Stride of 4 (checking every 4th pixel) is enough
+                for(let i=0; i<frame.data.length; i+=16) { 
+                    const diff = Math.abs(frame.data[i+1] - prevFrameData.data[i+1]);
+                    
+                    // Threshold: 30 ignores slight grain
+                    if(diff > 30) {
+                        const x = (i/4) % 64;
+                        // Left Zone (0-30%)
+                        if(x < 20) leftMass++;
+                        // Right Zone (70-100%)
+                        if(x > 44) rightMass++;
+                    }
+                }
+
+                // Update HUD Visuals
+                // Normalize visual fill (max expected mass ~200)
+                const leftFill = Math.min(100, (leftMass / 150) * 100);
+                const rightFill = Math.min(100, (rightMass / 150) * 100);
+                
+                // Note: Webcam is mirrored!
+                // Real Left Lean = Camera Right Zone = HUD Left Bar (to act like a mirror)
+                document.querySelector('#bar-left .power-bar-fill').style.width = rightFill + '%';
+                document.querySelector('#bar-right .power-bar-fill').style.width = leftFill + '%';
+
+                // Trigger Logic
+                if(cooldown <= 0) {
+                    // "Mass" needs to be significant to trigger
+                    const MASS_THRESHOLD = 50; 
+                    
+                    // Logic: One side must be dominant
+                    // Real Left Lean (Camera Right) -> Prev
+                    if(rightMass > MASS_THRESHOLD && rightMass > leftMass * 2) {
+                        triggerSwipe('left'); // Lean Left = Back
+                    }
+                    // Real Right Lean (Camera Left) -> Next
+                    else if(leftMass > MASS_THRESHOLD && leftMass > rightMass * 2) {
+                        triggerSwipe('right'); // Lean Right = Next
+                    }
+                }
+            }
+            
+            if(cooldown > 0) cooldown--;
+            prevFrameData = frame;
+            requestAnimationFrame(zoneLoop);
+        }
+
+        function triggerSwipe(dir) {
+            // Flash UI
+            const zone = document.getElementById(dir === 'left' ? 'zone-left' : 'zone-right');
+            zone.classList.add('active');
+            setTimeout(() => zone.classList.remove('active'), 200);
+
+            // Change Page
+            // dir 'left' = Prev, 'right' = Next
+            changePage(dir === 'left' ? -1 : 1);
+
+            cooldown = 30; // 0.5s pause
+        }
+
+    </script>
+</body>
+</html>
